@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Monthly Budget",
+  "description": "Location-aware monthly budgeting planner with automatic local currency detection, category limits, 50/30/20 allocation tracking, and expense ledger.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

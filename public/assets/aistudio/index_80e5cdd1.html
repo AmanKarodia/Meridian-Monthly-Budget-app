@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Debt Payoff Tracker (ZAR)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin-top: 0; font-size: 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid var(--border); }
+    .stat-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; word-break: break-word; }
+    .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    @media (max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--muted); }
+    input { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; margin-bottom: 14px; background: #fff; }
+    button { background: var(--primary); color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: #e5e7eb; color: var(--text); }
+    button.danger { background: var(--danger); padding: 6px 10px; font-size: 0.8rem; }
+    .chart-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+    svg { width: 180px; height: 180px; transform: rotate(-90deg); }
+    .ring-bg { fill: none; stroke: #e5e7eb; stroke-width: 18; }
+    .ring-progress { fill: none; stroke: var(--success); stroke-width: 18; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+    .chart-center { position: relative; display: flex; align-items: center; justify-content: center; }
+    .chart-text { position: absolute; text-align: center; }
+    .chart-pct { font-size: 1.75rem; font-weight: 800; color: var(--text); }
+    .chart-sub { font-size: 0.8rem; color: var(--muted); }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; min-width: 560px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    .row-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Debt Payoff Report (ZAR)</h1>
+
+    <!-- Summary Cards -->
+    <div class="grid">
+      <div class="card">
+        <div class="stat-label">Starting Debt (x)</div>
+        <div class="stat-value" id="stat-initial">R 0.00</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Paid (Sum of y)</div>
+        <div class="stat-value" style="color: var(--success);" id="stat-paid">R 0.00</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Remaining Debt (x - y)</div>
+        <div class="stat-value" style="color: var(--primary);" id="stat-remaining">R 0.00</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Percentage Done</div>
+        <div class="stat-value" id="stat-pct">0.0%</div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <!-- Controls -->
+      <div class="card">
+        <h3 style="margin-top:0;">1. Set Starting Debt (R)</h3>
+        <div style="display:flex; gap:10px; align-items:flex-start;">
+          <div style="flex:1;">
+            <input type="number" id="initial-debt-input" step="0.01" min="0" placeholder="Enter starting debt in Rands" />
+          </div>
+          <button onclick="setInitialDebt()">Save</button>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin: 14px 0;" />
+
+        <h3 style="margin-top:0;">2. Log a Payment</h3>
+        <label for="pay-date">Date</label>
+        <input type="date" id="pay-date" />
+
+        <label for="pay-amount">Amount Paid (y) in Rands</label>
+        <input type="number" id="pay-amount" step="0.01" min="0.01" placeholder="e.g. 500.00" />
+
+        <label for="pay-note">Note (optional)</label>
+        <input type="text" id="pay-note" placeholder="e.g. Monthly payment" />
+
+        <div class="row-actions">
+          <button onclick="addPayment()">Add Payment</button>
+          <button class="secondary" onclick="resetAll()">Reset All</button>
+        </div>
+      </div>
+
+      <!-- Donut Chart -->
+      <div class="card chart-wrap">
+        <h3 style="margin-top:0; align-self:flex-start;">Payoff Progress</h3>
+        <div class="chart-center">
+          <svg viewBox="0 0 180 180">
+            <circle class="ring-bg" cx="90" cy="90" r="70"></circle>
+            <circle class="ring-progress" id="progress-ring" cx="90" cy="90" r="70"
+              stroke-dasharray="439.82" stroke-dashoffset="439.82"></circle>
+          </svg>
+          <div class="chart-text">
+            <div class="chart-pct" id="chart-pct-label">0%</div>
+            <div class="chart-sub">Paid Off</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment Ledger -->
+    <div class="card">
+      <h3 style="margin-top:0;">Payment History</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Note</th>
+              <th>Previous Debt (x)</th>
+              <th>Paid (y)</th>
+              <th>Remaining (x - y)</th>
+              <th>% Done</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "custom_debt_tracker_zar_v1";
+    const CIRCUMFERENCE = 2 * Math.PI * 70; // ~439.82
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      initialDebt: 0,
+      payments: []
+    };
+
+    document.getElementById("pay-date").valueAsDate = new Date();
+    if (state.initialDebt > 0) {
+      document.getElementById("initial-debt-input").value = state.initialDebt;
+    }
+
+    function fmt(n) {
+      return "R " + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+    }
+
+    function setInitialDebt() {
+      const val = parseFloat(document.getElementById("initial-debt-input").value);
+      if (isNaN(val) || val < 0) return alert("Please enter a valid debt amount.");
+      state.initialDebt = val;
+      save();
+    }
+
+    function addPayment() {
+      if (state.initialDebt <= 0) return alert("Please set your Starting Debt first.");
+      const date = document.getElementById("pay-date").value || new Date().toISOString().slice(0, 10);
+      const amount = parseFloat(document.getElementById("pay-amount").value);
+      const note = document.getElementById("pay-note").value.trim();
+
+      if (isNaN(amount) || amount <= 0) return alert("Please enter a valid payment amount.");
+
+      state.payments.push({ id: Date.now(), date, amount, note });
+      document.getElementById("pay-amount").value = "";
+      document.getElementById("pay-note").value = "";
+      save();
+    }
+
+    function deletePayment(id) {
+      state.payments = state.payments.filter(p => p.id !== id);
+      save();
+    }
+
+    function resetAll() {
+      if (!confirm("Clear all debt and payment data?")) return;
+      state = { initialDebt: 0, payments: [] };
+      document.getElementById("initial-debt-input").value = "";
+      save();
+    }
+
+    function render() {
+      const totalPaid = state.payments.reduce((sum, p) => sum + p.amount, 0);
+      const remaining = Math.max(0, state.initialDebt - totalPaid);
+      const pct = state.initialDebt > 0 ? Math.min(100, (totalPaid / state.initialDebt) * 100) : 0;
+
+      document.getElementById("stat-initial").textContent = fmt(state.initialDebt);
+      document.getElementById("stat-paid").textContent = fmt(totalPaid);
+      document.getElementById("stat-remaining").textContent = fmt(remaining);
+      document.getElementById("stat-pct").textContent = pct.toFixed(1) + "%";
+      document.getElementById("chart-pct-label").textContent = pct.toFixed(1) + "%";
+
+      const offset = CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
+      document.getElementById("progress-ring").style.strokeDashoffset = offset;
+
+      const tbody = document.getElementById("history-body");
+      tbody.innerHTML = "";
+      let runningBalance = state.initialDebt;
+      let runningPaid = 0;
+
+      state.payments.forEach(p => {
+        const prev = runningBalance;
+        runningBalance = Math.max(0, runningBalance - p.amount);
+        runningPaid += p.amount;
+        const rowPct = state.initialDebt > 0 ? Math.min(100, (runningPaid / state.initialDebt) * 100) : 0;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${p.date}</td>
+          <td>${p.note || "-"}</td>
+          <td>${fmt(prev)}</td>
+          <td style="color: var(--success); font-weight:600;">-${fmt(p.amount)}</td>
+          <td style="font-weight:600;">${fmt(runningBalance)}</td>
+          <td>${rowPct.toFixed(1)}%</td>
+          <td><button class="danger" onclick="deletePayment(${p.id})">Delete</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
